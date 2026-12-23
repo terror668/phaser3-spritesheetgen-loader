@@ -1,0 +1,53 @@
+{
+  "name": "phaser3-spritesheetgen-loader",
+  "version": "1.0.0",
+  "description": "Converts TexturePacker JSON (hash/array), SpriteSheetGen export.json and uniform-grid sprite sheets into Phaser 3 atlas and animation configs and PixiJS spritesheet JSON. Zero dependencies, no network.",
+  "license": "MIT",
+  "author": "terror668",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/terror668/phaser3-spritesheetgen-loader.git"
+  },
+  "bugs": "https://github.com/terror668/phaser3-spritesheetgen-loader/issues",
+  "homepage": "https://github.com/terror668/phaser3-spritesheetgen-loader#readme",
+  "keywords": [
+    "phaser",
+    "phaser3",
+    "pixi",
+    "pixijs",
+    "spritesheet",
+    "sprite-sheet",
+    "texture-atlas",
+    "texturepacker",
+    "gamedev"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "phaser": "3.90.0",
+    "pixi.js": "^8.24.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
