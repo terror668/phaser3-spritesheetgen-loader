@@ -12,6 +12,7 @@ import {
 	toPhaserAnimations,
 	toPixiSpritesheet,
 } from "../src/index.js";
+import type { TexturePackerFrame } from "../src/index.js";
 
 const fixture = (path: string): Record<string, unknown> =>
 	JSON.parse(readFileSync(new URL(`./fixtures/${path}`, import.meta.url), "utf8")) as Record<string, unknown>;
@@ -21,6 +22,7 @@ const walkSheet = fixture("spritesheetgen/knight_walk.sheet.json");
 const attackExport = fixture("spritesheetgen/knight_attack.export.json");
 const attackSheet = fixture("spritesheetgen/knight_attack.sheet.json");
 const array = fixture("texturepacker/array.json");
+const rotated = fixture("texturepacker/rotated.json");
 const aseprite = fixture("texturepacker/aseprite.json");
 const multiatlas = fixture("phaser/multiatlas.json");
 
@@ -77,6 +79,7 @@ describe("parseTexturePacker", () => {
 		const [idle, run0, run1] = sheet.frames;
 		expect(idle!).toMatchObject({ frame: { x: 0, y: 0, w: 32, h: 32 }, trimmed: false, rotated: false, pivot: { x: 0.5, y: 1 } });
 		expect(run0!).toMatchObject({ trimmed: true, spriteSourceSize: { x: 2, y: 2, w: 28, h: 30 }, sourceSize: { w: 32, h: 32 } });
+		// TexturePacker writes this frame 28×30, upright; in the sheet it lies on its side, 30 wide and 28 high.
 		expect(run1!).toMatchObject({ rotated: true, trimmed: true, frame: { x: 60, y: 0, w: 30, h: 28 } });
 		expect(sheet.animations.map((a) => [a.name, a.frames, a.frameRate, a.loop])).toEqual([
 			["run", ["hero_run_0.png", "hero_run_1.png"], DEFAULT_FRAME_RATE, true],
@@ -120,6 +123,47 @@ describe("parseTexturePacker", () => {
 		expect(sheet.meta.image).toBe("tiles.png");
 		expect(sheet.frames[0]!.pivot).toEqual({ x: 0.5, y: 1 });
 		expect(sheet.meta).not.toHaveProperty("size");
+	});
+});
+
+// A reduced copy of a real TexturePacker export (meta.app "https://www.codeandweb.com/texturepacker"):
+// its rotated frames carry the sprite's own width and height, and lie on their side in the sheet.
+describe("rotated frames, as TexturePacker writes them", () => {
+	const source = rotated.frames as Record<string, TexturePackerFrame>;
+
+	it("reads a rotated frame upright and lays it on its side in the sheet", () => {
+		const byName = new Map(parseSpriteSheet(rotated).frames.map((f) => [f.name, f] as const));
+		expect(byName.get("0.png")).toEqual({
+			name: "0.png",
+			frame: { x: 740, y: 1071, w: 89, h: 73 },
+			rotated: true,
+			trimmed: true,
+			spriteSourceSize: { x: 13, y: 6, w: 73, h: 89 },
+			sourceSize: { w: 100, h: 100 },
+		});
+		// An untrimmed frame takes its size from the JSON frame, the upright way round.
+		expect(byName.get("errormeterbar.png")).toMatchObject({ frame: { x: 331, y: 1262, w: 300, h: 8 }, trimmed: false, sourceSize: { w: 8, h: 300 } });
+		for (const [name, { frame, rotated: onSide }] of Object.entries(source))
+			expect(byName.get(name)?.frame, name).toEqual(onSide ? { x: frame.x, y: frame.y, w: frame.h, h: frame.w } : frame);
+	});
+
+	it("reads the same frames from the array and the multi-atlas layouts", () => {
+		const wrap = { textures: [{ image: "hero.png", format: "RGBA8888", size: { w: 128, h: 64 }, scale: "1", frames: array.frames }] };
+		expect(parseTexturePacker(wrap).frames).toEqual(parseTexturePacker(array).frames);
+	});
+
+	it("measures a rotated frame against the sheet as it lies in it", () => {
+		// 8×300 at y 1262 would leave a sheet 1279 high; on its side it is 300×8 and fits.
+		expect(() => parseSpriteSheet(rotated)).not.toThrow();
+		const meta = (w: number, h: number) => ({ ...rotated, meta: { ...(rotated.meta as object), size: { w, h } } });
+		fails("invalid-sheet", () => parseSpriteSheet(meta(1896, 1269)), /Frame "errormeterbar\.png" extends outside the 1896×1269 sheet/);
+		fails("invalid-sheet", () => parseSpriteSheet(meta(630, 1279)), /Frame "0\.png" extends outside the 630×1279 sheet/);
+	});
+
+	it("rejects a spriteSourceSize that is not the upright frame", () => {
+		// Swapping the axes of a rotated frame is not how TexturePacker writes one.
+		const swapped = { frames: { "0.png": { ...source["0.png"], spriteSourceSize: { x: 13, y: 6, w: 89, h: 73 } } }, meta: { image: "sprites.png" } };
+		fails("invalid-sheet", () => parseTexturePacker(swapped), /spriteSourceSize \(89×73\) must match the frame \(73×89, as TexturePacker writes a rotated frame: upright\)/);
 	});
 });
 

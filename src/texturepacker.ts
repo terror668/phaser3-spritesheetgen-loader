@@ -1,5 +1,5 @@
 import { SpriteSheetError } from "./error.js";
-import { indexFrames, resolveAnimations } from "./frames.js";
+import { indexFrames, resolveAnimations, uprightRect } from "./frames.js";
 import { resolveOptions } from "./options.js";
 import { compareFrameNames } from "./order.js";
 import {
@@ -119,24 +119,28 @@ function readFrame(name: unknown, data: unknown): SpriteFrame {
 	const frameName = text(name, SHEET.at("frame name"));
 	const ctx = SHEET.at(`frame "${frameName}"`);
 	const src = object(data, ctx);
-	const frame = rect(src.frame, ctx.at("frame"));
+	// TexturePacker describes a rotated frame upright: frame.w and frame.h are the sprite's own size.
+	const upright = rect(src.frame, ctx.at("frame"));
 	const rotated = src.rotated === true;
 	const trimmed = src.trimmed === true;
+	// Packed rotated, the frame lies on its side in the sheet, where it takes up height × width.
+	const frame: Rect = rotated ? { x: upright.x, y: upright.y, w: upright.h, h: upright.w } : upright;
 	// Only a trimmed frame says where it sits in its untrimmed image (Aseprite writes string sizes otherwise).
 	let sourceSize: Size;
 	let spriteSourceSize: Rect;
 	if (trimmed) {
 		sourceSize = size(src.sourceSize, ctx.at("sourceSize"));
 		spriteSourceSize = rect(src.spriteSourceSize, ctx.at("spriteSourceSize"));
-		const w = rotated ? frame.h : frame.w;
-		const h = rotated ? frame.w : frame.h;
+		const { w, h } = upright;
 		if (spriteSourceSize.w !== w || spriteSourceSize.h !== h)
-			ctx.fail(`spriteSourceSize (${spriteSourceSize.w}×${spriteSourceSize.h}) must match the ${rotated ? "rotated " : ""}frame (${w}×${h})`);
+			ctx.fail(
+				`spriteSourceSize (${spriteSourceSize.w}×${spriteSourceSize.h}) must match the frame (${w}×${h}${rotated ? ", as TexturePacker writes a rotated frame: upright" : ""})`,
+			);
 		if (spriteSourceSize.x + w > sourceSize.w || spriteSourceSize.y + h > sourceSize.h)
 			ctx.fail(`the trimmed frame (${w}×${h} at ${spriteSourceSize.x},${spriteSourceSize.y}) does not fit inside sourceSize (${sourceSize.w}×${sourceSize.h})`);
 	} else {
-		sourceSize = { w: frame.w, h: frame.h };
-		spriteSourceSize = { x: 0, y: 0, w: frame.w, h: frame.h };
+		sourceSize = { w: upright.w, h: upright.h };
+		spriteSourceSize = { x: 0, y: 0, w: upright.w, h: upright.h };
 	}
 	const rawPivot = src.pivot ?? src.anchor;
 	const rawDuration = src.duration;
@@ -207,7 +211,7 @@ export function toTexturePackerJSON(sheet: SpriteSheet): TexturePackerJSON {
 	const frames: TexturePackerJSON["frames"] = {};
 	for (const f of indexFrames(sheet.frames).values())
 		frames[f.name] = {
-			frame: { ...f.frame },
+			frame: uprightRect(f),
 			rotated: f.rotated,
 			trimmed: f.trimmed,
 			spriteSourceSize: { ...f.spriteSourceSize },

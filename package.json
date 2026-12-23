@@ -1,6 +1,6 @@
 {
   "name": "phaser3-spritesheetgen-loader",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Converts TexturePacker JSON (hash/array), SpriteSheetGen export.json and uniform-grid sprite sheets into Phaser 3 atlas and animation configs and PixiJS spritesheet JSON. Zero dependencies, no network.",
   "license": "MIT",
   "author": "terror668",

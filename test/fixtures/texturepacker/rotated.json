@@ -1,0 +1,85 @@
+{
+  "frames": {
+    "0.png": {
+      "frame": {"x": 740, "y": 1071, "w": 73, "h": 89},
+      "rotated": true,
+      "trimmed": true,
+      "spriteSourceSize": {"x": 13, "y": 6, "w": 73, "h": 89},
+      "sourceSize": {"w": 100, "h": 100}
+    },
+    "1.png": {
+      "frame": {"x": 740, "y": 1146, "w": 47, "h": 89},
+      "rotated": true,
+      "trimmed": true,
+      "spriteSourceSize": {"x": 13, "y": 6, "w": 47, "h": 89},
+      "sourceSize": {"w": 78, "h": 100}
+    },
+    "score-0.png": {
+      "frame": {"x": 1138, "y": 1223, "w": 45, "h": 58},
+      "rotated": true,
+      "trimmed": true,
+      "spriteSourceSize": {"x": 12, "y": 21, "w": 45, "h": 58},
+      "sourceSize": {"w": 70, "h": 100}
+    },
+    "barend.png": {
+      "frame": {"x": 1248, "y": 1195, "w": 18, "h": 36},
+      "rotated": true,
+      "trimmed": true,
+      "spriteSourceSize": {"x": 0, "y": 7, "w": 18, "h": 36},
+      "sourceSize": {"w": 25, "h": 50}
+    },
+    "errormeterbar.png": {
+      "frame": {"x": 331, "y": 1262, "w": 8, "h": 300},
+      "rotated": true,
+      "trimmed": false,
+      "spriteSourceSize": {"x": 0, "y": 0, "w": 8, "h": 300},
+      "sourceSize": {"w": 8, "h": 300}
+    },
+    "hpbarmid.png": {
+      "frame": {"x": 633, "y": 1262, "w": 14, "h": 40},
+      "rotated": true,
+      "trimmed": false,
+      "spriteSourceSize": {"x": 0, "y": 0, "w": 14, "h": 40},
+      "sourceSize": {"w": 14, "h": 40}
+    },
+    "3.png": {
+      "frame": {"x": 1721, "y": 1167, "w": 69, "h": 88},
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {"x": 15, "y": 7, "w": 69, "h": 88},
+      "sourceSize": {"w": 100, "h": 100}
+    },
+    "bar.png": {
+      "frame": {"x": 833, "y": 1237, "w": 133, "h": 36},
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {"x": 0, "y": 7, "w": 133, "h": 36},
+      "sourceSize": {"w": 133, "h": 50}
+    },
+    "followpoint.png": {
+      "frame": {"x": 1086, "y": 1237, "w": 50, "h": 30},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x": 0, "y": 0, "w": 50, "h": 30},
+      "sourceSize": {"w": 50, "h": 30}
+    },
+    "reversearrow.png": {
+      "frame": {"x": 750, "y": 949, "w": 75, "h": 120},
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {"x": 0, "y": 0, "w": 75, "h": 120},
+      "sourceSize": {"w": 75, "h": 120}
+    }
+  },
+  "animations": {
+    "score": ["score-0.png"]
+  },
+  "meta": {
+    "app": "https://www.codeandweb.com/texturepacker",
+    "version": "1.0",
+    "image": "assets/img/sprites.png",
+    "format": "RGBA8888",
+    "size": {"w": 1896, "h": 1279},
+    "scale": "1"
+  }
+}

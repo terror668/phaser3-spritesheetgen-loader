@@ -15,12 +15,13 @@ import {
 	toPixiSpritesheet,
 	toTexturePackerJSON,
 } from "../src/index.js";
-import type { SpriteSheet } from "../src/index.js";
+import type { SpriteSheet, TexturePackerFrame } from "../src/index.js";
 
 const fixture = (path: string): Record<string, unknown> =>
 	JSON.parse(readFileSync(new URL(`./fixtures/${path}`, import.meta.url), "utf8")) as Record<string, unknown>;
 
 const array = fixture("texturepacker/array.json");
+const rotated = fixture("texturepacker/rotated.json");
 const aseprite = fixture("texturepacker/aseprite.json");
 const walkExport = fixture("spritesheetgen/knight_walk.export.json");
 const walkSheet = fixture("spritesheetgen/knight_walk.sheet.json");
@@ -34,9 +35,10 @@ describe("Phaser output", () => {
 		const { image, format, scale, size, frames } = atlas.textures[0]!;
 		expect({ image, format, scale, size }).toEqual({ image: "hero.png", format: "RGBA8888", scale: "1", size: { w: 128, h: 64 } });
 		expect(frames.map((f) => f.filename)).toEqual(["hero_idle.png", "hero_run_0.png", "hero_run_1.png"]);
+		// A rotated frame goes back into the JSON upright, the way TexturePacker wrote it.
 		expect(frames[2]).toEqual({
 			filename: "hero_run_1.png",
-			frame: { x: 60, y: 0, w: 30, h: 28 },
+			frame: { x: 60, y: 0, w: 28, h: 30 },
 			rotated: true,
 			trimmed: true,
 			spriteSourceSize: { x: 1, y: 2, w: 28, h: 30 },
@@ -108,7 +110,7 @@ describe("PixiJS output", () => {
 		expect(typed.meta).toEqual({ app: "TexturePacker", version: "7.0.0", image: "hero.png", format: "RGBA8888", size: { w: 128, h: 64 }, scale: "1" });
 		expect(json.animations).toEqual({ run: ["hero_run_0.png", "hero_run_1.png"], idle: ["hero_idle.png"] });
 		expect(json.frames["hero_run_1.png"]).toEqual({
-			frame: { x: 60, y: 0, w: 30, h: 28 },
+			frame: { x: 60, y: 0, w: 28, h: 30 },
 			rotated: true,
 			trimmed: true,
 			spriteSourceSize: { x: 1, y: 2, w: 28, h: 30 },
@@ -124,16 +126,30 @@ describe("PixiJS output", () => {
 		const spritesheet = new Spritesheet({ texture: new Texture({ source }), data: toPixiSpritesheet(parseTexturePacker(array)) });
 		await spritesheet.parse();
 		expect(Object.keys(spritesheet.textures).sort()).toEqual(["hero_idle.png", "hero_run_0.png", "hero_run_1.png"]);
-		// PixiJS hands back the unrotated rectangle.
-		expect(spritesheet.textures["hero_run_1.png"]!.frame).toMatchObject({ x: 60, y: 0, width: 28, height: 30 });
+		// PixiJS swaps the axes itself and flags the rotation: frame is the region as it lies in the sheet.
+		expect(spritesheet.textures["hero_run_1.png"]!.frame).toMatchObject({ x: 60, y: 0, width: 30, height: 28 });
+		expect(spritesheet.textures["hero_run_1.png"]!.rotate).toBe(2);
 		expect(spritesheet.animations.run!.map((t) => t.label)).toEqual(["hero_run_0.png", "hero_run_1.png"]);
 		expect(spritesheet.animations.idle).toHaveLength(1);
+	});
+
+	it("hands PixiJS the on-its-side region of a real export's rotated frames", async () => {
+		const source = new TextureSource({ width: 1896, height: 1279 });
+		const spritesheet = new Spritesheet({ texture: new Texture({ source }), data: toPixiSpritesheet(parseSpriteSheet(rotated)) });
+		await spritesheet.parse();
+		expect(Object.keys(spritesheet.textures)).toHaveLength(10);
+		const zero = spritesheet.textures["0.png"]!;
+		expect(zero.frame).toMatchObject({ x: 740, y: 1071, width: 89, height: 73 });
+		expect(zero.rotate).toBe(2);
+		expect(zero.orig).toMatchObject({ width: 100, height: 100 });
+		expect(spritesheet.textures["3.png"]!.frame).toMatchObject({ x: 1721, y: 1167, width: 69, height: 88 });
+		expect(spritesheet.animations.score!.map((t) => t.label)).toEqual(["score-0.png"]);
 	});
 });
 
 describe("TexturePacker output and round trips", () => {
 	it("round-trips every format through TexturePacker JSON hash without loss", () => {
-		const sheets = [array, aseprite, walkSheet, walkExport].map((source) => parseSpriteSheet(source)).concat(grid());
+		const sheets = [array, aseprite, walkSheet, walkExport, rotated].map((source) => parseSpriteSheet(source)).concat(grid());
 		for (const once of sheets) {
 			const twice = parseSpriteSheet(toTexturePackerJSON(once));
 			expect(twice.frames).toEqual(once.frames);
@@ -149,6 +165,19 @@ describe("TexturePacker output and round trips", () => {
 		mixed.animations.push({ ...mixed.animations[0]!, name: "slow", frameRate: 5, loop: false });
 		expect(toTexturePackerJSON(mixed).meta).not.toHaveProperty("frameRate");
 		expect(toTexturePackerJSON(mixed).meta).not.toHaveProperty("loop");
+	});
+
+	it("writes every frame of a real export back the way TexturePacker wrote it", () => {
+		const sheet = parseSpriteSheet(rotated);
+		const source = rotated.frames as Record<string, TexturePackerFrame>;
+		const hash = toTexturePackerJSON(sheet).frames;
+		const pixi = toPixiSpritesheet(sheet).frames;
+		const atlas = Object.fromEntries(toPhaserAtlas(sheet).textures[0]!.frames.map(({ filename, ...frame }) => [filename, frame]));
+		for (const [name, frame] of Object.entries(source)) {
+			expect(hash[name], name).toEqual(frame);
+			expect(pixi[name], name).toEqual(frame);
+			expect(atlas[name], name).toEqual(frame);
+		}
 	});
 
 	it("rejects hand-built sheets with duplicate names or dangling references", () => {
@@ -170,6 +199,36 @@ describe("consumed by Phaser 3's real code", () => {
 		repeat: number;
 		duration: number;
 	};
+	interface PhaserFrame {
+		width: number;
+		height: number;
+		rotated: boolean;
+		u0: number;
+		v0: number;
+		u1: number;
+		v1: number;
+		data: { spriteSourceSize: { w: number; h: number }; sourceSize: { w: number; h: number } };
+	};
+
+	const Frame = require("phaser/src/textures/Frame.js") as new (texture: unknown, name: string, index: number, x: number, y: number, w: number, h: number) => PhaserFrame;
+
+	/** What Phaser.Textures.Texture is to the real Frame class: its sources, and a map that add() fills with real Frames. */
+	function phaserFrames(width: number, height: number, json: object, parser: typeof JSONArray) {
+		const frames = new Map<string, PhaserFrame>();
+		const texture = {
+			frames,
+			source: [{ width, height }],
+			customData: {} as Record<string, unknown>,
+			add(name: string, index: number, x: number, y: number, w: number, h: number) {
+				if (frames.has(name)) return null;
+				const frame = new Frame(texture, name, index, x, y, w, h);
+				frames.set(name, frame);
+				return frame;
+			},
+		};
+		parser(texture, 0, json);
+		return frames;
+	}
 
 	/** What Phaser.Textures.Texture looks like to its two JSON parsers. */
 	function texture(width: number, height: number) {
@@ -209,8 +268,20 @@ describe("consumed by Phaser 3's real code", () => {
 		JSONArray(t, 0, atlas);
 		// Phaser adds "__BASE" for the whole sheet itself.
 		expect([...t.frames.keys()].filter((k) => k !== "__BASE")).toEqual(["hero_idle.png", "hero_run_0.png", "hero_run_1.png"]);
-		expect(t.frames.get("hero_run_1.png")).toMatchObject({ x: 60, y: 0, width: 30, height: 28, rotated: true, uvsInverted: true, trim: { width: 32, height: 32, x: 1, y: 2, w: 28, h: 30 } });
+		expect(t.frames.get("hero_run_1.png")).toMatchObject({ x: 60, y: 0, width: 28, height: 30, rotated: true, uvsInverted: true, trim: { width: 32, height: 32, x: 1, y: 2, w: 28, h: 30 } });
 		expect(t.frames.get("hero_idle.png")).toMatchObject({ customPivot: true, pivotX: 0.5, pivotY: 1 });
+	});
+
+	it("makes Phaser 3's real Frame sample the height × width region of a rotated frame", () => {
+		// The sprite is 73×89; the texture coordinates Phaser derives run 89 wide and 73 high.
+		for (const parser of [JSONArray, JSONHash]) {
+			const json = parser === JSONArray ? toPhaserAtlas(parseSpriteSheet(rotated)) : toTexturePackerJSON(parseSpriteSheet(rotated));
+			const zero = phaserFrames(1896, 1279, json, parser).get("0.png")!;
+			expect([zero.width, zero.height, zero.rotated, zero.data.spriteSourceSize.w, zero.data.spriteSourceSize.h], parser.name).toEqual([73, 89, true, 73, 89]);
+			expect([zero.u0, zero.v0, zero.u1, zero.v1], parser.name).toEqual([(740 + 89) / 1896, 1071 / 1279, 740 / 1896, (1071 + 73) / 1279]);
+			const plain = phaserFrames(1896, 1279, json, parser).get("3.png")!;
+			expect([plain.rotated, plain.u0, plain.v0, plain.u1, plain.v1], parser.name).toEqual([false, 1721 / 1896, 1167 / 1279, (1721 + 69) / 1896, (1167 + 88) / 1279]);
+		}
 	});
 
 	it("TexturePacker hash goes through the JSONHash parser (what loader.atlas() uses for inline data)", () => {

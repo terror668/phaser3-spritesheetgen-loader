@@ -1,5 +1,5 @@
 import { SpriteSheetError } from "./error.js";
-import { indexFrames, resolveAnimations } from "./frames.js";
+import { indexFrames, resolveAnimations, uprightRect } from "./frames.js";
 import type {
 	PhaserAnimationFrame,
 	PhaserAnimsJSON,
@@ -30,14 +30,14 @@ export function toPhaserAtlas(sheet: SpriteSheet, options: PhaserAtlasOptions = 
 		format,
 		...(size && { size: { ...size } }),
 		scale,
- 		frames: Array.from(indexFrames(sheet.frames).values(), ({ name, frame, rotated, trimmed, spriteSourceSize, sourceSize, pivot }) => ({
-				filename: name,
-				frame: { ...frame },
-				rotated,
-				trimmed,
-				spriteSourceSize: { ...spriteSourceSize },
-				sourceSize: { ...sourceSize },
- 				...(pivot && { pivot: { ...pivot } }),
+		frames: Array.from(indexFrames(sheet.frames).values(), (f) => ({
+			filename: f.name,
+			frame: uprightRect(f),
+			rotated: f.rotated,
+			trimmed: f.trimmed,
+			spriteSourceSize: { ...f.spriteSourceSize },
+			sourceSize: { ...f.sourceSize },
+			...(f.pivot && { pivot: { ...f.pivot } }),
 		})),
 	};
 	return {

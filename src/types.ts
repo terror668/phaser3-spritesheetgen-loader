@@ -22,7 +22,7 @@ export interface Size {
 export interface SpriteFrame {
 	/** Frame name, unique in its sheet (TexturePacker's "filename"). */
 	name: string;
-	/** Where the frame sits in the sheet image. For rotated frames this is the rectangle after rotation. */
+	/** Where the frame sits in the sheet image: for a rotated frame the rectangle after rotation, `h × w`. */
 	frame: Rect;
 	/** The source image was rotated 90° clockwise when packed. */
 	rotated: boolean;

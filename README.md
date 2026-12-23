@@ -72,7 +72,8 @@ spritesheet.animations.knight_walk; // Texture[] in playback order; play them wi
 | `parseGrid()` | `<framePrefix>00…` | `animationName` | `frameRate` | `pivot` option |
 
 - **Loop**: a looping animation becomes `repeat: -1`, a one-off move `repeat: 0`. `export.json` marks a move that plays once with `settings.ends: true`; a SpriteSheetGen `sheet.json` with `meta.loop: false`.
-- **Phaser**: pivots stay normalised (0..1), trimmed frames keep `sourceSize` and `spriteSourceSize`, rotated frames keep their rotated rectangle. The tests feed the output to Phaser 3.90.0's own `JSONArray` / `JSONHash` parsers and `Animation` class.
+- **Rotated frames.** TexturePacker describes a `rotated: true` frame upright: its `frame.w`/`h` are the sprite's own size, and in the sheet it lies on its side, taking up `h × w`. A parsed frame carries that on-its-side rectangle; every writer puts it back upright.
+- **Phaser**: pivots stay normalised (0..1), trimmed frames keep `sourceSize` and `spriteSourceSize`, rotated frames are written back upright, which is what Phaser's parsers expect. The tests feed the output to Phaser 3.90.0's own `JSONArray` / `JSONHash` parsers and its `Frame` and `Animation` classes.
 - **PixiJS**: the pivot is written as `anchor`; PixiJS carries no timing, so `animations` are frame-name lists. The tests parse the output with PixiJS 8's `Spritesheet` class.
 - Every parser validates its input and throws a `SpriteSheetError` whose message names the failing value (`frames.hero.frame.w: must be a number ≥ 1, got 0`), with a stable `code` (`invalid-json`, `unknown-format`, `invalid-sheet`, `invalid-option`, `not-a-uniform-grid`).
 
@@ -95,7 +96,7 @@ preloadPhaserAtlas(loader, sheet, { key, url })   // preload()
 createPhaserAnims(anims, sheet, textureKey)      // create()
 ```
 
-A `SpriteSheet` is `{ meta, frames, animations }`: frames carry `name`, `frame` (x, y, w, h), `rotated`, `trimmed`, `spriteSourceSize`, `sourceSize` and optional `pivot` / `duration`; animations carry `name`, `frames` (names in playback order), `frameRate` and `loop`.
+A `SpriteSheet` is `{ meta, frames, animations }`: frames carry `name`, `frame` (x, y, w, h), `rotated`, `trimmed`, `spriteSourceSize`, `sourceSize` and optional `pivot` / `duration`; animations carry `name`, `frames` (names in playback order), `frameRate` and `loop`. A parsed `frame` is the rectangle as the frame lies in the sheet, so it is `h × w` for a rotated frame.
 
 Sources without animation data get one animation named `default` holding every frame. Pass `sortFrames: true` to order those frames by name, digit runs compared as numbers (`walk_2` before `walk_10`).
 
@@ -103,12 +104,12 @@ Sources without animation data get one animation named `default` holding every f
 
 ```sh
 npm install
-npm test        # vitest: 27 tests, including runs through Phaser's and PixiJS's real code
+npm test        # vitest: 34 tests, including runs through Phaser's and PixiJS's real code
 npm run typecheck
 npm run build
 ```
 
-The SpriteSheetGen fixtures under `test/fixtures/spritesheetgen/` were written by the current exporter from an original geometric animation.
+The SpriteSheetGen fixtures under `test/fixtures/spritesheetgen/` were written by the current exporter from an original geometric animation. `test/fixtures/texturepacker/rotated.json` keeps ten frames of a real TexturePacker export (five of them rotated) with their numbers unchanged.
 
 ## License
 
